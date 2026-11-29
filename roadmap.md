@@ -6,5 +6,6 @@
 - [x] Add sales metrics to the admin overview
 - [x] Replace unpaid Magic Potion order capture with Stripe Checkout sessions
 - [x] Process signed Stripe webhooks and confirm payment after customer redirect
-- [ ] Register the Stripe webhook endpoint and add its signing secret
+- [x] Register the Stripe webhook endpoint and add its signing secret
+- [ ] Verify a signed Stripe event updates an order exactly once
 - [ ] Validate customer journeys and admin operations across desktop and mobile

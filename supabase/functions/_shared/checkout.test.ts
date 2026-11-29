@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { totalInCents, validateCheckoutItems, type CatalogProduct } from './checkout';
+import { isPaidCheckoutEvent, totalInCents, validateCheckoutItems, type CatalogProduct } from './checkout';
 
 const productId = '123e4567-e89b-42d3-a456-426614174000';
 const product: CatalogProduct = {
@@ -32,5 +32,12 @@ describe('Magic Potion checkout validation', () => {
 
   it('rejects unsupported apparel sizes', () => {
     expect(() => validateCheckoutItems([{ productId, quantity: 1, selectedSize: 'XXXL' }], catalog)).toThrow();
+  });
+
+  it('only treats completed paid Checkout sessions as successful payment events', () => {
+    expect(isPaidCheckoutEvent('checkout.session.completed', 'paid')).toBe(true);
+    expect(isPaidCheckoutEvent('checkout.session.completed', 'unpaid')).toBe(false);
+    expect(isPaidCheckoutEvent('checkout.session.async_payment_succeeded', 'paid')).toBe(true);
+    expect(isPaidCheckoutEvent('checkout.session.expired', 'paid')).toBe(false);
   });
 });

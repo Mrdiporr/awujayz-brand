@@ -1,6 +1,7 @@
 import Stripe from 'npm:stripe@18.5.0';
 import { z } from 'npm:zod@4.6.7';
 import { corsHeaders, getServiceClient, getStripeClient, jsonResponse } from '../_shared/stripe.ts';
+import { isPaidCheckoutEvent } from '../_shared/checkout.ts';
 
 type CheckoutSession = Stripe.Checkout.Session;
 const checkoutMetadataSchema = z.object({ order_id: z.string().uuid(), brand: z.literal('magic-potion') });
@@ -50,6 +51,12 @@ Deno.serve(async (request) => {
       return jsonResponse({ received: true, ignored: true });
     }
     const session = event.data.object as CheckoutSession;
+    if (
+      (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') &&
+      !isPaidCheckoutEvent(event.type, session.payment_status)
+    ) {
+      return jsonResponse({ received: true, awaitingPayment: true });
+    }
     const paymentIntentId = typeof session.payment_intent === 'string' ? session.payment_intent : null;
     const shipping = session.shipping_details;
     const address = shipping?.address;

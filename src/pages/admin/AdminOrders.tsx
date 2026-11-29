@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 
 type Order = Tables<'orders'>;
-const orderStatuses = ['pending', 'paid', 'processing', 'shipped', 'completed', 'cancelled'];
+const orderStatuses = ['pending', 'processing', 'shipped', 'completed', 'cancelled'];
 
 const AdminOrders = () => {
   const [search, setSearch] = useState('');

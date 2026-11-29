@@ -76,3 +76,10 @@ export function totalInCents(lines: ValidatedCheckoutLine[]): number {
   }
   return total;
 }
+
+export function isPaidCheckoutEvent(eventType: string, paymentStatus: string): boolean {
+  return (
+    (eventType === 'checkout.session.completed' || eventType === 'checkout.session.async_payment_succeeded') &&
+    paymentStatus === 'paid'
+  );
+}

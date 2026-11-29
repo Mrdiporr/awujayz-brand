@@ -90,7 +90,7 @@ const MagicPotionShop = () => {
         }
         if (!cancelled) {
           setSubmitting(false);
-          setVerificationPending(true);
+          setVerificationPending(false);
         }
       };
       void confirmPayment();

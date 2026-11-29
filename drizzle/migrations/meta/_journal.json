@@ -50,6 +50,13 @@
       "when": 1794442998370,
       "tag": "0006_apply_stripe_payment_events_atomically",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795916474295,
+      "tag": "0007_retry_stripe_webhook_validation_failures",
+      "breakpoints": true
     }
   ]
 }
