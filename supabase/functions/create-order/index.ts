@@ -170,7 +170,7 @@ Deno.serve(async (request) => {
       metadata: { order_id: order.id, brand: 'magic-potion' },
       payment_intent_data: { metadata: { order_id: order.id, brand: 'magic-potion' } },
       billing_address_collection: 'auto',
-      success_url: `${origin}/magic-potion/shop?payment=success&session_id={CHECKOUT_SESSION_ID}`,
+      success_url: `${origin}/magic-potion/shop?payment=success`,
       cancel_url: `${origin}/magic-potion/shop?payment=cancelled&order_id=${encodeURIComponent(order.id)}`,
     }, { idempotencyKey: `magic-potion-checkout-${checkoutRequestId}` });
 

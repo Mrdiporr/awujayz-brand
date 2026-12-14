@@ -45,8 +45,6 @@ const MagicPotionShop = () => {
 
   useEffect(() => {
     const payment = searchParams.get('payment');
-    const sessionId = searchParams.get('session_id');
-    let cancelled = false;
 
     if (payment === 'cancelled') {
       const savedCart = sessionStorage.getItem('magic-potion-checkout-cart');
@@ -62,41 +60,11 @@ const MagicPotionShop = () => {
       sessionStorage.removeItem('magic-potion-checkout-cart');
     }
 
-    if (payment === 'success' && sessionId) {
-      setCheckoutOpen(true);
-      setSubmitting(true);
-      setVerificationPending(true);
-      const confirmPayment = async () => {
-        for (let attempt = 0; attempt < 8; attempt += 1) {
-          const { data, error } = await supabase.functions.invoke('verify-checkout', { body: { sessionId } });
-          if (cancelled) return;
-          if (!error && data && !data.error) {
-            const confirmedOrder = {
-              id: data.orderId as string,
-              total: Number(data.total),
-              paymentStatus: data.paymentStatus as string,
-              status: data.orderStatus as string,
-            };
-            setOrder(confirmedOrder);
-            if (confirmedOrder.paymentStatus === 'paid') {
-              setCart([]);
-              sessionStorage.removeItem('magic-potion-checkout-cart');
-              setSubmitting(false);
-              setVerificationPending(false);
-              return;
-            }
-          }
-          await new Promise((resolve) => window.setTimeout(resolve, 1800));
-        }
-        if (!cancelled) {
-          setSubmitting(false);
-          setVerificationPending(false);
-        }
-      };
-      void confirmPayment();
+    if (payment === 'success') {
+      sessionStorage.removeItem('magic-potion-checkout-cart');
+      setReturnMessage('Thank you. Stripe will email your receipt after your payment is processed.');
     }
 
-    return () => { cancelled = true; };
   }, [searchParams]);
 
   const sizesFor = (product: Product) => product.category?.toLowerCase().includes('access') ? accessorySizes : apparelSizes;
