@@ -11,9 +11,6 @@ export type CatalogProduct = {
   category: string | null;
   price: number;
   in_stock: boolean | null;
-  stripe_product_id: string | null;
-  stripe_price_id: string | null;
-  stripe_price_amount: number | null;
 };
 
 export type ValidatedCheckoutLine = {
@@ -21,6 +18,19 @@ export type ValidatedCheckoutLine = {
   quantity: number;
   selectedSize: string;
   unitAmount: number;
+};
+
+export type StripeCheckoutLineItem = {
+  price_data: {
+    currency: 'usd';
+    unit_amount: number;
+    product_data: {
+      name: string;
+      description?: string;
+      tax_code: string;
+    };
+  };
+  quantity: number;
 };
 
 const validSizes = new Set(['S', 'M', 'L', 'XL', 'XXL', 'One Size']);
@@ -75,6 +85,28 @@ export function totalInCents(lines: ValidatedCheckoutLine[]): number {
     throw new Error('Your order total is outside the supported payment range.');
   }
   return total;
+}
+
+export function buildStripeCheckoutLineItems(lines: ValidatedCheckoutLine[]): StripeCheckoutLineItem[] {
+  return lines.map(({ product, quantity, unitAmount }) => {
+    const description = [product.category, product.description].filter(Boolean).join(' · ').slice(0, 500);
+    return {
+      price_data: {
+        currency: 'usd',
+        unit_amount: unitAmount,
+        product_data: {
+          name: product.name.slice(0, 250),
+          ...(description ? { description } : {}),
+          tax_code: 'txcd_99999999',
+        },
+      },
+      quantity,
+    };
+  });
+}
+
+export function checkoutReplayConflict() {
+  return { error: 'This checkout request was already used. Please start checkout again.' };
 }
 
 export function isPaidCheckoutEvent(eventType: string, paymentStatus: string): boolean {

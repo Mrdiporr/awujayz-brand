@@ -1,5 +1,11 @@
 import { corsHeaders, getServiceClient, getStripeClient, isUuid, jsonResponse } from '../_shared/stripe.ts';
-import { totalInCents, validateCheckoutItems, type CatalogProduct } from '../_shared/checkout.ts';
+import {
+  buildStripeCheckoutLineItems,
+  checkoutReplayConflict,
+  totalInCents,
+  validateCheckoutItems,
+  type CatalogProduct,
+} from '../_shared/checkout.ts';
 
 const allowedOrigins = new Set([
   'https://awujayz-brand.lovable.app',
@@ -29,7 +35,6 @@ Deno.serve(async (request) => {
     }
 
     const admin = getServiceClient();
-    const stripe = getStripeClient();
     const rawItems = body.items;
     if (!Array.isArray(rawItems) || rawItems.length < 1 || rawItems.length > 50) {
       return jsonResponse({ error: 'Your bag is empty or too large.' }, 400);
@@ -41,7 +46,7 @@ Deno.serve(async (request) => {
 
     const { data: products, error: productError } = await admin
       .from('products')
-      .select('id,name,description,category,price,in_stock,image_url,stripe_product_id,stripe_price_id,stripe_price_amount')
+      .select('id,name,description,category,price,in_stock')
       .in('id', productIds);
     if (productError) throw productError;
 
@@ -49,118 +54,49 @@ Deno.serve(async (request) => {
     const lines = validateCheckoutItems(rawItems, catalog);
     const total = totalInCents(lines);
 
-    const syncedLines = [];
-    for (const line of lines) {
-      const { product, unitAmount } = line;
-      const safeDescription = [product.category, product.description].filter(Boolean).join(' · ').slice(0, 500);
-      let stripeProductId = product.stripe_product_id;
-      if (stripeProductId) {
-        await stripe.products.update(stripeProductId, {
-          name: product.name.slice(0, 250),
-          description: safeDescription || undefined,
-          tax_code: 'txcd_99999999',
-          active: true,
-        });
-      } else {
-        const createdProduct = await stripe.products.create({
-          name: product.name.slice(0, 250),
-          description: safeDescription || undefined,
-          tax_code: 'txcd_99999999',
-          metadata: { internal_product_id: product.id, brand: 'magic-potion' },
-        }, { idempotencyKey: `magic-potion-product-${product.id}` });
-        stripeProductId = createdProduct.id;
-      }
-
-      let stripePriceId = product.stripe_price_id;
-      const storedCents = product.stripe_price_amount === null ? null : Math.round(Number(product.stripe_price_amount) * 100);
-      if (!stripePriceId || storedCents !== unitAmount) {
-        const createdPrice = await stripe.prices.create({
-          product: stripeProductId,
-          currency: 'usd',
-          unit_amount: unitAmount,
-        }, { idempotencyKey: `magic-potion-price-${product.id}-${unitAmount}` });
-        stripePriceId = createdPrice.id;
-        if (product.stripe_price_id && product.stripe_price_id !== stripePriceId) {
-          try {
-            await stripe.prices.update(product.stripe_price_id, { active: false });
-          } catch (error) {
-            console.error('Unable to deactivate an older Stripe price:', error instanceof Error ? error.message : 'unknown error');
-          }
-        }
-      }
-
-      const { error: syncError } = await admin.from('products').update({
-        stripe_product_id: stripeProductId,
-        stripe_price_id: stripePriceId,
-        stripe_price_amount: unitAmount / 100,
-      }).eq('id', product.id);
-      if (syncError) throw syncError;
-      syncedLines.push({ ...line, stripeProductId, stripePriceId });
-    }
-
-    let { data: order, error: findError } = await admin
+    const { data: existingOrder, error: findError } = await admin
       .from('orders')
-      .select('id,total,stripe_checkout_session_id')
+      .select('id')
       .eq('checkout_request_id', checkoutRequestId)
       .maybeSingle();
     if (findError) throw findError;
-    let isNewOrder = !order;
+    if (existingOrder) return jsonResponse(checkoutReplayConflict(), 409);
 
-    if (!order) {
-      const { data: created, error: createError } = await admin.from('orders').insert({
-        id: crypto.randomUUID(),
-        brand: 'magic-potion',
-        checkout_request_id: checkoutRequestId,
-        customer_name: customerName,
-        customer_email: customerEmail,
-        shipping_address: 'Shipping address pending secure checkout.',
-        subtotal: total / 100,
-        shipping: 0,
-        total: total / 100,
-        currency: 'usd',
-        payment_status: 'unpaid',
-        status: 'pending',
-      }).select('id,total,stripe_checkout_session_id').single();
-      if (createError?.code === '23505') {
-        const retry = await admin.from('orders').select('id,total,stripe_checkout_session_id').eq('checkout_request_id', checkoutRequestId).maybeSingle();
-        if (retry.error || !retry.data) throw createError;
-        order = retry.data;
-        isNewOrder = false;
-      } else if (createError || !created) {
-        throw createError ?? new Error('Unable to save your order.');
-      } else {
-        order = created;
-      }
-    }
+    const stripe = getStripeClient();
+    const { data: order, error: createError } = await admin.from('orders').insert({
+      id: crypto.randomUUID(),
+      brand: 'magic-potion',
+      checkout_request_id: checkoutRequestId,
+      customer_name: customerName,
+      customer_email: customerEmail,
+      shipping_address: 'Shipping address pending secure checkout.',
+      subtotal: total / 100,
+      shipping: 0,
+      total: total / 100,
+      currency: 'usd',
+      payment_status: 'unpaid',
+      status: 'pending',
+    }).select('id,total').single();
+    if (createError?.code === '23505') return jsonResponse(checkoutReplayConflict(), 409);
+    if (createError || !order) throw createError ?? new Error('Unable to save your order.');
 
-    if (!order) throw new Error('Unable to prepare your order.');
-    if (order.stripe_checkout_session_id) {
-      const existingSession = await stripe.checkout.sessions.retrieve(order.stripe_checkout_session_id);
-      if (existingSession.url && existingSession.status === 'open') {
-        return jsonResponse({ orderId: order.id, total: Number(order.total), url: existingSession.url });
-      }
-      return jsonResponse({ error: 'This checkout has already been completed or expired. Please start a new checkout.' }, 409);
-    }
-
-    if (isNewOrder) {
-      const { error: itemError } = await admin.from('order_items').insert(syncedLines.map((line) => ({
-        order_id: order.id,
-        product_id: line.product.id,
-        product_name: line.product.name,
-        selected_size: line.selectedSize,
-        quantity: line.quantity,
-        unit_price: line.unitAmount / 100,
-        line_total: line.unitAmount * line.quantity / 100,
-      })));
-      if (itemError) {
-        await admin.from('orders').delete().eq('id', order.id);
-        throw itemError;
-      }
+    const { error: itemError } = await admin.from('order_items').insert(lines.map((line) => ({
+      order_id: order.id,
+      product_id: line.product.id,
+      product_name: line.product.name,
+      selected_size: line.selectedSize,
+      quantity: line.quantity,
+      unit_price: line.unitAmount / 100,
+      line_total: line.unitAmount * line.quantity / 100,
+    })));
+    if (itemError) {
+      await admin.from('orders').delete().eq('id', order.id);
+      throw itemError;
     }
 
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
-      line_items: syncedLines.map((line) => ({ price: line.stripePriceId, quantity: line.quantity })),
+      line_items: buildStripeCheckoutLineItems(lines),
       customer_email: customerEmail,
       customer_creation: 'always',
       shipping_address_collection: { allowed_countries: ['US'] },
