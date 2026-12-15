@@ -10,11 +10,11 @@ Give customers real Magic Potion products with verified prices and available inv
 - Checkout totals are derived from catalog prices, and signed Stripe webhooks update order payment status.
 
 ## Scope and Build Order
-1. Extend catalog inventory to the stock model confirmed by the owner; default proposal is stock tracked by size, with availability protected during an open checkout and stock finalized only after Stripe confirms payment.
+1. Extend catalog inventory to track separate counts for each size. Block unavailable sizes, protect availability during open checkouts, and deduct inventory only after a signed Stripe event confirms payment.
 2. Update the protected admin product screen to create and edit product details, prices, images, size options, and stock counts, with validation and clear low/out-of-stock indicators.
 3. Update the storefront to show current product prices and size-level availability, prevent customers from adding unavailable sizes or quantities, and refresh/revalidate stock when checkout begins.
 4. Make order creation reserve available units atomically so concurrent checkouts cannot sell the same stock. Release reservations when checkout fails or expires; finalize inventory only when a verified Stripe payment event is processed. Keep event retries idempotent and do not alter orders already paid or otherwise settled.
-5. Add the owner's real product catalog and starting stock once the product sheet and inventory choice are supplied. Do not invent product names, prices, sizes, images, or quantities.
+5. Add the owner's real product catalog and starting stock after the owner confirms the photographed items are current and supplies each item's price, sizes, descriptions, and starting quantities by size. The public Instagram profile shows a pink jacket marked “Team Baby Selena,” a black embroidered Magic Potion cap, and a cream-and-green embroidered Magic Potion cap, but the public posts provide no prices, size options, or inventory counts. Do not invent those values.
 6. Verify product creation/editing, stock limits, out-of-stock behavior, failed/canceled checkout, successful payment updates, order visibility, and mobile/desktop shop journeys.
 
 ## Technical Notes
@@ -25,5 +25,6 @@ Give customers real Magic Potion products with verified prices and available inv
 - Keep product and order mutations in the established admin/order workflows and preserve audit visibility for admin catalog changes.
 
 ## Owner Inputs Needed
-- Accurate product names, descriptions, categories, prices, sizes, images, and initial inventory.
-- Confirmation of stock tracking approach; the proposed default is separate counts per size.
+- Confirm whether the three photographed items are current products to sell; the public Instagram posts are dated February 2024.
+- Accurate selling prices, descriptions/categories, size options, and initial counts for each size. Instagram images can provide reference photos, but not verified prices or stock.
+- Per-size inventory tracking and payment-confirmed deductions are confirmed.
