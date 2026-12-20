@@ -57,6 +57,13 @@
       "when": 1795916474295,
       "tag": "0007_retry_stripe_webhook_validation_failures",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797735776686,
+      "tag": "0008_magic_potion_size_inventory",
+      "breakpoints": true
     }
   ]
 }

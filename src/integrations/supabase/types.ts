@@ -26,8 +26,9 @@ export type Database = {
           entity_id: string | null
           entity_type: string
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_email?: string | null
@@ -39,7 +40,7 @@ export type Database = {
           entity_id?: string | null
           entity_type: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
         }
         Update: {
           action?: string
@@ -52,7 +53,7 @@ export type Database = {
           entity_id?: string | null
           entity_type?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -72,6 +73,7 @@ export type Database = {
           status: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           brand: string
           created_at?: string
@@ -104,6 +106,65 @@ export type Database = {
         }
         Relationships: []
       }
+      inventory_reservations: {
+        Row: {
+          created_at: string
+          id: string
+          inventory_id: string
+          order_id: string
+          product_id: string
+          quantity: number
+          selected_size: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          inventory_id: string
+          order_id: string
+          product_id: string
+          quantity: number
+          selected_size: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          inventory_id?: string
+          order_id?: string
+          product_id?: string
+          quantity?: number
+          selected_size?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_reservations_inventory_id_fkey"
+            columns: ["inventory_id"]
+            isOneToOne: false
+            referencedRelation: "product_inventory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_reservations_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_reservations_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       menu_items: {
         Row: {
           category: string | null
@@ -117,6 +178,7 @@ export type Database = {
           price: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           created_at?: string
@@ -155,6 +217,7 @@ export type Database = {
           selected_size: string
           unit_price: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -218,6 +281,7 @@ export type Database = {
           total: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           brand?: string
           checkout_request_id?: string | null
@@ -266,6 +330,45 @@ export type Database = {
         }
         Relationships: []
       }
+      product_inventory: {
+        Row: {
+          created_at: string
+          id: string
+          product_id: string
+          quantity_on_hand: number
+          quantity_reserved: number
+          size: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          product_id: string
+          quantity_on_hand?: number
+          quantity_reserved?: number
+          size: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          product_id?: string
+          quantity_on_hand?: number
+          quantity_reserved?: number
+          size?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_inventory_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       products: {
         Row: {
           badge: string | null
@@ -275,6 +378,8 @@ export type Database = {
           id: string
           image_url: string | null
           in_stock: boolean | null
+          is_ready_for_sale: boolean
+          is_sample: boolean
           name: string
           price: number
           stripe_price_amount: number | null
@@ -282,6 +387,7 @@ export type Database = {
           stripe_product_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           badge?: string | null
           category?: string | null
@@ -290,6 +396,8 @@ export type Database = {
           id?: string
           image_url?: string | null
           in_stock?: boolean | null
+          is_ready_for_sale?: boolean
+          is_sample?: boolean
           name: string
           price: number
           stripe_price_amount?: number | null
@@ -305,6 +413,8 @@ export type Database = {
           id?: string
           image_url?: string | null
           in_stock?: boolean | null
+          is_ready_for_sale?: boolean
+          is_sample?: boolean
           name?: string
           price?: number
           stripe_price_amount?: number | null
@@ -326,6 +436,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -358,6 +469,7 @@ export type Database = {
           processed_at: string | null
           processing_at: string | null
         }
+        ComputedFields: never
         Insert: {
           event_id: string
           event_type: string
@@ -381,6 +493,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -404,6 +517,28 @@ export type Database = {
         Args: { p_event_id: string; p_event_type: string }
         Returns: boolean
       }
+      create_magic_potion_order: {
+        Args: {
+          p_checkout_request_id: string
+          p_customer_email: string
+          p_customer_name: string
+          p_items: Json
+          p_order_id: string
+        }
+        Returns: {
+          items: Json
+          order_id: string
+          total: number
+        }[]
+      }
+      get_product_size_availability: {
+        Args: { p_product_ids: string[] }
+        Returns: {
+          is_available: boolean
+          product_id: string
+          size: string
+        }[]
+      }
       process_stripe_checkout_event: {
         Args: {
           p_amount_subtotal: number
@@ -421,6 +556,10 @@ export type Database = {
           p_tax_amount: number
         }
         Returns: string
+      }
+      release_magic_potion_inventory: {
+        Args: { p_order_id: string }
+        Returns: number
       }
     }
     Enums: {
