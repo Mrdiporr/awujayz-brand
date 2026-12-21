@@ -81,10 +81,9 @@ const MagicPotionShop = () => {
   const placeOrder = async (event: React.FormEvent) => {
     event.preventDefault();
     setSubmitting(true);
-    const checkoutRequestId = crypto.randomUUID();
     sessionStorage.setItem('magic-potion-checkout-cart', JSON.stringify(cart));
     const { data, error } = await supabase.functions.invoke('create-order', { body: {
-      customerName: customer.name, customerEmail: customer.email, checkoutRequestId,
+      customerName: customer.name, customerEmail: customer.email,
       items: cart.map((item) => ({ productId: item.id, quantity: item.quantity, selectedSize: item.selectedSize })),
     } });
     setSubmitting(false);

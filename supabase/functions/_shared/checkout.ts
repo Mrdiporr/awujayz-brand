@@ -106,7 +106,7 @@ export function buildStripeCheckoutLineItems(lines: ValidatedCheckoutLine[]): St
 }
 
 export function checkoutReplayConflict() {
-  return { error: 'This checkout request was already used. Please start checkout again.' };
+  return { error: 'We could not start checkout. Please try again.' };
 }
 
 export function isPaidCheckoutEvent(eventType: string, paymentStatus: string): boolean {

@@ -29,11 +29,12 @@ Deno.serve(async (request) => {
 
     const customerName = cleanText(body.customerName, 200);
     const customerEmail = cleanText(body.customerEmail, 320).toLowerCase();
-    const checkoutRequestId = body.checkoutRequestId;
-    if (!customerName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail) || !isUuid(checkoutRequestId)) {
-      return jsonResponse({ error: 'Please provide a valid name, email, and retry checkout.' }, 400);
+    if (!customerName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
+      return jsonResponse({ error: 'Please provide a valid name and email.' }, 400);
     }
 
+    // Never let a public caller choose an identifier that can probe existing orders.
+    const checkoutRequestId = crypto.randomUUID();
     const admin = getServiceClient();
     const rawItems = body.items;
     if (!Array.isArray(rawItems) || rawItems.length < 1 || rawItems.length > 50) {
@@ -53,14 +54,6 @@ Deno.serve(async (request) => {
     const catalog = (products ?? []) as unknown as (CatalogProduct & { image_url: string | null })[];
     const lines = validateCheckoutItems(rawItems, catalog);
     const total = totalInCents(lines);
-
-    const { data: existingOrder, error: findError } = await admin
-      .from('orders')
-      .select('id')
-      .eq('checkout_request_id', checkoutRequestId)
-      .maybeSingle();
-    if (findError) throw findError;
-    if (existingOrder) return jsonResponse(checkoutReplayConflict(), 409);
 
     const stripe = getStripeClient();
     const { data: order, error: createError } = await admin.from('orders').insert({

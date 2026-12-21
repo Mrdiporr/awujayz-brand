@@ -40,7 +40,8 @@ describe('Magic Potion checkout validation', () => {
 
   it('returns no order details or payment link when a checkout request is replayed', () => {
     const conflict = checkoutReplayConflict();
-    expect(conflict).toEqual({ error: 'This checkout request was already used. Please start checkout again.' });
+    expect(conflict).toEqual({ error: 'We could not start checkout. Please try again.' });
+    expect(conflict.error).not.toContain('already used');
     expect(conflict).not.toHaveProperty('orderId');
     expect(conflict).not.toHaveProperty('total');
     expect(conflict).not.toHaveProperty('url');
